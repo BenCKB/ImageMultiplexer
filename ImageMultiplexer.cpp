@@ -1,4 +1,8 @@
+#include <cstddef>
+#include <cstdio>
+#include <cstdlib>
 #include <iostream>
+#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -12,10 +16,11 @@
 typedef std::pair<unsigned int, std::string> Input;
 
 void information() {
-	std::cout << "HELP: Image Multiplexer takes as input a pattern to select the channels of the images to later combine, followed by the list of image files. Optionally a output location can be chosen." << std::endl;
-	std::cout << std::endl << "Example:" << std::endl << "RRGB inputR.png inputG.png inputB.png inputA.png" << std::endl;
-	std::cout << std::endl << "This will take the red channel of inputR.png as the new red channel, the red channel of inputG.png as the new green channel, the green channel of inputB.png as the new blue channel and the blue channel of inputA.png as the new alpha channel." << std::endl;
-	std::cout << "Any combination of channels can be chosen. Three channel combinations will only require three input images. Images need to be the same size.";
+	std::cerr << "HELP: Image Multiplexer takes as input a pattern to select the channels of the images to later combine, followed by the list of image files. Optionally a output location can be chosen." << std::endl;
+	std::cerr << std::endl << "Example:" << std::endl << "RRGB inputR.png inputG.png inputB.png inputA.png" << std::endl;
+	std::cerr << std::endl << "This will take the red channel of inputR.png as the new red channel, the red channel of inputG.png as the new green channel, the green channel of inputB.png as the new blue channel and the blue channel of inputA.png as the new alpha channel." << std::endl;
+	std::cerr << "Any combination of channels can be chosen. Three channel combinations will only require three input images. Images need to be the same size." << std::endl;
+	std::cerr << "The result is written to result_combined.png unless a different output path is given as the last argument. An existing output file is overwritten." << std::endl;
 }
 
 int main(int argc, char* argv[]) {
@@ -24,7 +29,7 @@ int main(int argc, char* argv[]) {
 
 	//Check input options
 	if (argc < 5) { //[name, RGBA, R_image, G_image, B_image]
-		std::cout << "Invalid number of input parameters." << std::endl;
+		std::cerr << "Invalid number of input parameters." << std::endl;
 		information();
 		return EXIT_FAILURE;
 	}
@@ -34,19 +39,19 @@ int main(int argc, char* argv[]) {
 
 	//Check size of pattern
 	if (pattern.size() < 3 || pattern.size() > 4) {
-		std::cout << "Invalid number of channels (" << pattern.size() << ") in pattern: " << pattern << std::endl;
+		std::cerr << "Invalid number of channels (" << pattern.size() << ") in pattern: " << pattern << std::endl;
 		information();
 		return EXIT_FAILURE;
 	}
 
 	//Collect channel-image combination from input
-	for (unsigned int i = 0; i < pattern.size(); ++i) {
-		if (i + 2 > argc-1) {
-			std::cout << "Not enough images supplied for number of arguments" << std::endl;
+	for (std::size_t i = 0; i < pattern.size(); ++i) {
+		if (i + 2 > static_cast<std::size_t>(argc - 1)) {
+			std::cerr << "Not enough images supplied for number of arguments" << std::endl;
 			return EXIT_FAILURE;
 		}
 		//Only allow red/green/blue/alpha channels
-		if (pattern[i] == 'R'){
+		if (pattern[i] == 'R') {
 			input.push_back(Input(0, argv[i + 2]));
 		}
 		else if (pattern[i] == 'G') {
@@ -59,63 +64,110 @@ int main(int argc, char* argv[]) {
 			input.push_back(Input(3, argv[i + 2]));
 		}
 		else {
-			std::cout << "Invalid channel \"" << pattern[i] << "\" in pattern: " << pattern << std::endl;
+			std::cerr << "Invalid channel \"" << pattern[i] << "\" in pattern: " << pattern << std::endl;
 			information();
 			return EXIT_FAILURE;
 		}
 	}
 
+	//An optional argument after the input images selects the output path
+	const std::size_t firstOptionalArgument = 2 + input.size();
+	if (static_cast<std::size_t>(argc) > firstOptionalArgument + 1) {
+		std::cerr << "Too many input parameters." << std::endl;
+		information();
+		return EXIT_FAILURE;
+	}
+	const std::string outputPath = (static_cast<std::size_t>(argc) == firstOptionalArgument + 1)
+		? argv[firstOptionalArgument]
+		: "result_combined.png";
+
 #ifdef DEBUG
 	std::cout << "Detected pattern: " << pattern << std::endl;
-	for (Input i : input) {
+	for (const Input& i : input) {
 		std::cout << "Using " << i.first << " channel of " << i.second << std::endl;
 	}
 #endif
 
 	int width = -1;
 	int height = -1;
-	int channels = -1;
-	
-	//Get result image dimensions from first image
-	unsigned char* data = stbi_load(input[0].second.c_str(), &width, &height, &channels, 0); // 0 to read channel count, 1..4 to force count. Doesn't change value returned to "channels".
-
-	if (data == NULL) {
-		std::cout << "The image " << input[0].second << " couldn't be found or is invalid." << std::endl;
-		stbi_image_free(data);
-		return EXIT_FAILURE;
-	}
-
 #ifdef DEBUG
-	std::cout << "Final image specs: (" << width << "w, " << height << "h) with " << channels << " 8-bit channels per pixel." << std::endl;
+	int channels = -1;
 #endif
 
-	//Reserve memory
-	unsigned char* result = new unsigned char[width * 4 * height]; //"height" rows and "width" columns of pixels of "channels" 8-bit components.
-	//     0        1        2        3        4        5        6        7
-	// RRRRRRRR GGGGGGGG BBBBBBBB AAAAAAAA RRRRRRRR GGGGGGGG BBBBBBBB AAAAAAAA
-	//     8        9       10       11       12       13       14       15
-	// RRRRRRRR GGGGGGGG BBBBBBBB AAAAAAAA RRRRRRRR GGGGGGGG BBBBBBBB AAAAAAAA
-	// ....
+	//Load every image with four channels forced so that every channel index in
+	//the pattern is in bounds. Grayscale images are replicated across R, G and B
+	//and images without an alpha channel get alpha 255.
+	std::vector<unsigned char> result;
 
-	//Copy values from channel defined in input[i].first to result image
-	for (int i = 0; i < input.size(); ++i) {
-		data = stbi_load(input[i].second.c_str(), &width, &height, &channels, 0);
-		for (int j = 0; j < width * height; ++j) {
-			result[i + j * 4] = data[input[i].first + j * channels];
+	for (std::size_t i = 0; i < input.size(); ++i) {
+		int currentWidth = 0;
+		int currentHeight = 0;
+		int currentChannels = 0;
+		unsigned char* data = stbi_load(input[i].second.c_str(), &currentWidth, &currentHeight, &currentChannels, 4);
+
+		if (data == NULL) {
+			std::cerr << "The image " << input[i].second << " couldn't be found or is invalid." << std::endl;
+			return EXIT_FAILURE;
 		}
+
+		if (i == 0) {
+			//Get result image dimensions from the first image and reserve memory
+			width = currentWidth;
+			height = currentHeight;
+#ifdef DEBUG
+			channels = currentChannels;
+#endif
+
+			if (width <= 0 || height <= 0
+				|| width > std::numeric_limits<int>::max() / 4
+				|| static_cast<std::size_t>(width) > std::numeric_limits<std::size_t>::max() / 4 / static_cast<std::size_t>(height)) {
+				std::cerr << "The image " << input[i].second << " has invalid dimensions." << std::endl;
+				stbi_image_free(data);
+				return EXIT_FAILURE;
+			}
+#ifdef DEBUG
+			std::cout << "Final image specs: (" << width << "w, " << height << "h) with " << channels << " 8-bit channels per pixel." << std::endl;
+#endif
+			//"height" rows and "width" columns of pixels of four 8-bit components.
+			//     0        1        2        3        4        5        6        7
+			// RRRRRRRR GGGGGGGG BBBBBBBB AAAAAAAA RRRRRRRR GGGGGGGG BBBBBBBB AAAAAAAA
+			result.resize(static_cast<std::size_t>(width) * 4 * static_cast<std::size_t>(height));
+		}
+		else if (currentWidth != width || currentHeight != height) {
+			std::cerr << "The image " << input[i].second << " is " << currentWidth << "x" << currentHeight
+				<< " but the first image is " << width << "x" << height << ". Images need to be the same size." << std::endl;
+			stbi_image_free(data);
+			return EXIT_FAILURE;
+		}
+
+		//Copy values from channel defined in input[i].first to result image
+		const std::size_t pixelCount = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+		for (std::size_t j = 0; j < pixelCount; ++j) {
+			result[j * 4 + i] = data[j * 4 + input[i].first];
+		}
+
+		stbi_image_free(data);
 	}
 
 	//Add alpha if input only has three channels
 	if (input.size() == 3) {
-		for (int j = 0; j < width * height; ++j) {
-			result[3 + j * 4] = 255;
+		const std::size_t pixelCount = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+		for (std::size_t j = 0; j < pixelCount; ++j) {
+			result[j * 4 + 3] = 255;
 		}
 	}
 
-	//Write output
-	stbi_write_png(".\\result_combined.png", width, height, 4, result, width * 4 * sizeof(char));
+	//Warn before overwriting an existing file
+	if (FILE* existing = std::fopen(outputPath.c_str(), "rb")) {
+		std::fclose(existing);
+		std::cerr << "Warning: overwriting existing file " << outputPath << std::endl;
+	}
 
-	//Free data
-	stbi_image_free(data);
-	delete[] result;
+	//Write output
+	if (!stbi_write_png(outputPath.c_str(), width, height, 4, result.data(), width * 4)) {
+		std::cerr << "Failed to write output image " << outputPath << std::endl;
+		return EXIT_FAILURE;
+	}
+
+	return EXIT_SUCCESS;
 }
