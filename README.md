@@ -1,56 +1,41 @@
 # Image Multiplexer
-#### Mix and match channels of input images into a new image
-<img align="center" src="./images/Example1.png" alt="Image1"/>
+Mix and match channels of several images into one new image.
 
-***
-This project started out of necessity to reduce the amount of textures being loaded into my rendering engine, by using those channels that were not used by textures, for example combining the roughness and metalness texture into one. 
+![Example](./images/Example1.png)
 
-***
-## Build:
-You can either build the project yourself using cmake or download a precompiled version.
-### Cmake:
-    >> git clone https://github.com/BenCKB/ImageMultiplexer
-    >> cd ImageMultiplexer
-    >> cmake .
+Useful for packing single-channel textures (roughness, metalness, ambient occlusion) into one file, so a renderer loads one texture instead of three.
 
-### Download:
-You can find a precompiled version [here](https://github.com/BenCKB/ImageMultiplexer/releases).
+## Usage
 
-## Instructions:
-The general command format is as follows:
+```
+imgmltplx <pattern> <image1> <image2> <image3> [image4]
+```
 
-    >> imgmltplx [pattern] [image list]
+The pattern has three or four letters from `R`, `G`, `B`, `A`. The n-th letter
+says which channel of the n-th image becomes the n-th channel of the output.
 
-* #### Pattern:
-    The pattern determines which channel of the corresponding input image will be chosen. Optionally the alpha channel can also be chosen. The pattern is ordered.
-    ##### Example 1: 
+| Command | Output R | Output G | Output B | Output A |
+|---|---|---|---|---|
+| `imgmltplx RRR ao.png rough.png metal.png` | `ao.R` | `rough.R` | `metal.R` | 255 |
+| `imgmltplx ABAR a.png b.png c.png d.png` | `a.A` | `b.B` | `c.A` | `d.R` |
 
-        >> imgmltplx RGB Image1 Image2 Image3
-    This would ouput an image with new channels as follows:
+The result is written to `result_combined.png` in the current directory as an
+8-bit RGBA PNG. An existing file of that name is overwritten.
 
-    | RED        | GREEN           | BLUE  |
-    |:-------------:|:-------------:| :-----:|
-    |`Image1.R `     | `Image2.G `|` Image3.B` |
+## Build
 
-    ##### Example 2: 
+```
+git clone https://github.com/BenCKB/ImageMultiplexer
+cd ImageMultiplexer
+cmake -B build
+cmake --build build
+```
 
-        >> imgmltplx ABAR Image1 Image2 Image3 Image4
-    This would ouput an image with new channels as follows:
-
-    | RED        | GREEN           | BLUE  | ALPHA |
-    |:-------------:|:-------------:| :-----:| :-----:|
-    | `Image1.A`      | `Image2.B` | `Image3.A` | `Image4.R`|
-
-* #### Images: 
-    The output image will be in PNG format (due to alpha).
-    
-    #### Tested input formats:
-    - .png
-    - .jpg
-    - .tga
+The executable is `build/imgmltplx`. Precompiled binaries are on the
+[releases page](https://github.com/BenCKB/ImageMultiplexer/releases).
 
 ## License:
-### ImageMultiplexer is licensed under the MIT license.
+ImageMultiplexer is licensed under the MIT license.
 
-## Third Party:
+### Third Party:
 * [stb](https://github.com/nothings/) (MIT/Public Domain) 
