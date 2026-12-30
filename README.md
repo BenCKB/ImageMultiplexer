@@ -20,7 +20,8 @@ says which channel of the n-th image becomes the n-th channel of the output.
 | `imgmltplx ABAR a.png b.png c.png d.png` | `a.A` | `b.B` | `c.A` | `d.R` |
 
 The result is written to `result_combined.png` in the current directory as an
-8-bit RGBA PNG. An existing file of that name is overwritten.
+8-bit RGBA PNG. An existing file of that name is overwritten. Inputs are decoded
+as 8-bit RGBA; 16-bit images are reduced to 8 bits per channel.
 
 ## Build
 
