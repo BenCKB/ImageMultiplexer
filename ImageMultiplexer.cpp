@@ -77,11 +77,8 @@ int main(int argc, char* argv[]) {
 	int channels = -1;
 	
 	//Get result image dimensions from first image
-	unsigned char* data = stbi_load(input[0].second.c_str(), &width, &height, &channels, 0); // 0 to read channel count, 1..4 to force count. Doesn't change value returned to "channels".
-
-	if (data == NULL) {
+	if (!stbi_info(input[0].second.c_str(), &width, &height, &channels)) {
 		std::cout << "The image " << input[0].second << " couldn't be found or is invalid." << std::endl;
-		stbi_image_free(data);
 		return EXIT_FAILURE;
 	}
 
@@ -99,10 +96,23 @@ int main(int argc, char* argv[]) {
 
 	//Copy values from channel defined in input[i].first to result image
 	for (int i = 0; i < input.size(); ++i) {
-		data = stbi_load(input[i].second.c_str(), &width, &height, &channels, 0);
-		for (int j = 0; j < width * height; ++j) {
-			result[i + j * 4] = data[input[i].first + j * channels];
+		int srcWidth = 0, srcHeight = 0, srcChannels = 0;
+		unsigned char* data = stbi_load(input[i].second.c_str(), &srcWidth, &srcHeight, &srcChannels, 0);
+		if (data == NULL) {
+			std::cout << "The image " << input[i].second << " couldn't be found or is invalid." << std::endl;
+			delete[] result;
+			return EXIT_FAILURE;
 		}
+		if (srcWidth != width || srcHeight != height) {
+			std::cout << "The image " << input[i].second << " has a different size than " << input[0].second << std::endl;
+			stbi_image_free(data);
+			delete[] result;
+			return EXIT_FAILURE;
+		}
+		for (int j = 0; j < width * height; ++j) {
+			result[i + j * 4] = data[input[i].first + j * srcChannels];
+		}
+		stbi_image_free(data);
 	}
 
 	//Add alpha if input only has three channels
@@ -116,6 +126,6 @@ int main(int argc, char* argv[]) {
 	stbi_write_png(".\\result_combined.png", width, height, 4, result, width * 4 * sizeof(char));
 
 	//Free data
-	stbi_image_free(data);
 	delete[] result;
+	return EXIT_SUCCESS;
 }
