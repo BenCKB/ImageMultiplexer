@@ -113,7 +113,13 @@ int main(int argc, char* argv[]) {
 	}
 
 	//Write output
-	stbi_write_png(".\\result_combined.png", width, height, 4, result, width * 4 * sizeof(char));
+	std::string output = argc > static_cast<int>(pattern.size()) + 2 ? argv[pattern.size() + 2] : "result_combined.png";
+	if (!stbi_write_png(output.c_str(), width, height, 4, result, width * 4 * sizeof(char))) {
+		std::cerr << "Could not write output image " << output << "." << std::endl;
+		stbi_image_free(data);
+		delete[] result;
+		return EXIT_FAILURE;
+	}
 
 	//Free data
 	stbi_image_free(data);
