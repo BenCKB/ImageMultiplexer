@@ -99,7 +99,20 @@ int main(int argc, char* argv[]) {
 
 	//Copy values from channel defined in input[i].first to result image
 	for (int i = 0; i < input.size(); ++i) {
-		data = stbi_load(input[i].second.c_str(), &width, &height, &channels, 0);
+		int srcWidth = 0;
+		int srcHeight = 0;
+		data = stbi_load(input[i].second.c_str(), &srcWidth, &srcHeight, &channels, 0);
+		if (data == NULL) {
+			std::cout << "The image " << input[i].second << " couldn't be found or is invalid." << std::endl;
+			delete[] result;
+			return EXIT_FAILURE;
+		}
+		if (srcWidth != width || srcHeight != height) {
+			std::cout << "The image " << input[i].second << " has a different size than " << input[0].second << std::endl;
+			stbi_image_free(data);
+			delete[] result;
+			return EXIT_FAILURE;
+		}
 		for (int j = 0; j < width * height; ++j) {
 			result[i + j * 4] = data[input[i].first + j * channels];
 		}
