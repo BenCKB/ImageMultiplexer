@@ -77,7 +77,7 @@ int main(int argc, char* argv[]) {
 	int channels = -1;
 	
 	//Get result image dimensions from first image
-	unsigned char* data = stbi_load(input[0].second.c_str(), &width, &height, &channels, 0); // 0 to read channel count, 1..4 to force count. Doesn't change value returned to "channels".
+	unsigned char* data = stbi_load(input[0].second.c_str(), &width, &height, &channels, 4); // Force RGBA output so every pattern channel index is valid.
 
 	if (data == NULL) {
 		std::cout << "The image " << input[0].second << " couldn't be found or is invalid." << std::endl;
@@ -99,9 +99,9 @@ int main(int argc, char* argv[]) {
 
 	//Copy values from channel defined in input[i].first to result image
 	for (int i = 0; i < input.size(); ++i) {
-		data = stbi_load(input[i].second.c_str(), &width, &height, &channels, 0);
+		data = stbi_load(input[i].second.c_str(), &width, &height, &channels, 4);
 		for (int j = 0; j < width * height; ++j) {
-			result[i + j * 4] = data[input[i].first + j * channels];
+			result[i + j * 4] = data[input[i].first + j * 4];
 		}
 	}
 
